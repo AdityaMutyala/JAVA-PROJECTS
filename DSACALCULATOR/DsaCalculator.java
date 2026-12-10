@@ -1,388 +1,373 @@
 import java.util.*;
-public class DsaCalculator {
-    static Scanner sc = new Scanner(System.in);
-    static String exp;
-    public static void main(String[] args) throws Exception {
+
+public class DsaCalculator_1 {
+    private static final Scanner sc = new Scanner(System.in);
+    private static final List<String> history = new ArrayList<>();
+
+    private static boolean divisorReplaced;
+
+    /** Our own array-based stack. */
+    static class ArrayStack<T> {
+        private Object[] items = new Object[8];
+        private int size = 0;
+
+        void push(T item) {
+            if (size == items.length) items = Arrays.copyOf(items, size * 2);
+            items[size++] = item;
+        }
+
+        T pop() {
+            T top = peek();
+            items[--size] = null;
+            return top;
+        }
+
+        @SuppressWarnings("unchecked")
+        T peek() {
+            if (size == 0) throw new RuntimeException("Stack is empty");
+            return (T) items[size - 1];
+        }
+
+        boolean isEmpty() { return size == 0; }
+
+        @Override
+        public String toString() {
+            StringJoiner out = new StringJoiner(", ", "[", "]");
+            for (int i = 0; i < size; i++) out.add(format(items[i]));
+            return out.toString();
+        }
+    }
+
+    public static void main(String[] args) {
+        System.out.println("Welcome to DSACALCULATOR");
+        System.out.println("Operators: + - * / % ^ and brackets");
         while (true) {
-            System.out.println("Welcome to DSACALCULATOR");
-            System.out.print("Enter an expression (Enter -1 to exit): ");
-            exp = sc.nextLine().replaceAll("\\s+", "");
-            if (exp.equals("-1")) {
-                System.out.println("Exiting....");
-                return;
-            } else if (!exp.matches("[0-9+\\-*/().]+")) {
-                System.out.println("Expression contains invalid characters. Auto removing them....");
-                exp = exp.replaceAll("[^0-9+\\-*/().]", "");
-            }
-            exp = fixConsecutiveOperators(exp);
-            validate(exp);
-        }
-    }
-    public static void validate(String exp) {
-        if (exp.isEmpty()) {
-            System.out.print("Expression cannot be empty. Please re-enter: ");
-            exp = sc.nextLine().replaceAll("[^0-9+\\-*/().]", "");
-            validate(exp);
-        } else {
-            validateStart(exp);
-        }
-    }
-    public static void validateStart(String exp) {
-        StringBuilder sb = new StringBuilder(exp);
-        while (sb.length() > 0 && !(sb.charAt(0) == '(' || sb.charAt(0) == '-' || Character.isDigit(sb.charAt(0)))) {
-            System.out.println("Expression starts with invalid character, auto removing it....");
-            sb.deleteCharAt(0);
-        }
-        if (sb.length() == 0) {
-            System.out.print("All characters removed. Please re-enter: ");
-            validate(sc.nextLine().replaceAll("[^0-9+\\-*/().]", ""));
-        } else {
-            validateEnd(sb.toString());
-        }
-    }
-    public static void validateEnd(String exp) {
-        StringBuilder sb = new StringBuilder(exp);
-        while (true) {
-            char last = sb.charAt(sb.length() - 1);
-            if (!(Character.isDigit(last) || last == ')')) {
-                System.out.println("Expression is incomplete. Continue typing:");
-                String str = sc.nextLine().replaceAll("\\s+", "");
-                sb.append(str);
-            } else {
-                break;
-            }
-        }
-        fixExpression(sb);
-    }
-    public static void fixExpression(StringBuilder sb) {
-        fixExtraClosedParentheses(sb);
-        fixOpenParenthesis(sb);
-        System.out.println("\nFully corrected expression: " + sb);
-        try {
-            List<Double> even = new ArrayList<>();
-            List<Double> odd = new ArrayList<>();
-
-            // Tokenize the infix expression once
-            List<Object> tokens = tokenizeInfix(sb.toString(), even, odd);
-
-            // Convert to postfix for evaluation only
-            List<String> postfix = infixToPostfix(sb.toString());
-            
-            // Prepare evalTokens from postfix tokens
-            List<Object> evalTokens = new ArrayList<>();
-            for (String token : postfix) {
-                if (token.matches("\\d+(\\.\\d+)?")) {
-                    evalTokens.add(Double.parseDouble(token));
-                } else {
-                    evalTokens.add(token);
-                }
-            }
-
-            // No appending postfix tokens to 'tokens' to avoid duplicates!
-
-            while (true) {
-                System.out.println("\nChoose Representation:");
-                System.out.println("1. ArrayList");
-                System.out.println("2. LinkedList");
-                System.out.println("3. Queue (with limited capacity)");
-                System.out.println("4. Enter new expression");
-                System.out.println("5. Exit");
-                String choice = sc.nextLine();
-                switch (choice) {
-                    case "1":
-                        handleArrayListMode(tokens, even, odd);
-                        break;
-                    case "2":
-                        handleLinkedListMode(tokens, even, odd);
-                        break;
-                    case "3":
-                        System.out.print("Input queue capacity: ");
-                        int inCap = Integer.parseInt(sc.nextLine());
-                        System.out.print("Even/Odd queue capacity: ");
-                        int eoCap = Integer.parseInt(sc.nextLine());
-                        handleQueueMode(tokens, even, odd, inCap, eoCap);
-                        break;
-                    case "4":
-                        return;
-                    case "5":
-                        System.out.println("Exiting...");
-                        System.exit(0);
-                    default:
-                        System.out.println("Invalid choice. Try again.");
-                }
-            }
-        } catch (Exception e) {
-            System.out.println("Evaluation failed: " + e.getMessage());
-        }
-    }
-    public static void fixExtraClosedParentheses(StringBuilder sb) {
-        int balance = 0;
-        for (int i = 0; i < sb.length(); i++) {
-            char ch = sb.charAt(i);
-            if (ch == '(') balance++;
-            else if (ch == ')') balance--;
-            if (balance < 0) {
-                System.out.println("\nUnmatched ')' at index " + i);
-                int contextStart = Math.max(0, i - 10);
-                int contextEnd = Math.min(sb.length(), i + 5);
-                System.out.println("Subexpression: " + sb.substring(contextStart, contextEnd));
-                while (true) {
-                    System.out.print("Enter index to insert matching '(' (0 to " + i + "): ");
-                    int insertIndex = Integer.parseInt(sc.nextLine());
-                    if (insertIndex >= 0 && insertIndex <= i) {
-                        sb.insert(insertIndex, '(');
-                        System.out.println("Fixed: " + sb);
-                        break;
-                    }
-                }
-                fixExtraClosedParentheses(sb);
-                return;
-            }
-        }
-    }
-    public static void fixOpenParenthesis(StringBuilder sb) {
-        int openIndex = sb.indexOf("(", 0);
-        while (openIndex != -1) {
-            int balance = 1;
-            int i = openIndex + 1;
-            while (i < sb.length()) {
-                if (sb.charAt(i) == '(') balance++;
-                else if (sb.charAt(i) == ')') balance--;
-                if (balance == 0) break;
-                i++;
-            }
-            if (balance == 0) {
-                openIndex = sb.indexOf("(", openIndex + 1);
+            System.out.print("\nEnter an expression ('h' for history, -1 to exit): ");
+            String input = readLine();
+            if (input.equals("-1")) break;
+            if (input.equalsIgnoreCase("h")) {
+                printHistory();
                 continue;
             }
-            StringBuilder subExpr = new StringBuilder(sb.substring(openIndex));
-            fixSubExpression(subExpr);
-            sb.replace(openIndex, sb.length(), subExpr.toString());
-            openIndex = sb.indexOf("(", openIndex + 1);
+            String expr = prepare(input);
+            if (expr == null) continue;
+
+            System.out.println("\nExpression: " + expr);
+            List<Object> tokens = tokenize(expr);
+            List<Object> postfix = toPostfix(tokens);
+            System.out.println("Postfix: " + join(postfix));
+
+            divisorReplaced = false;
+            double result = evaluate(postfix);
+            System.out.println("Result: " + format(result));
+            String note = divisorReplaced ? " (zero divisor replaced)" : "";
+            history.add(expr + " = " + format(result) + note);
+
+            showRepresentations(tokens);
+        }
+        System.out.println("Exiting...");
+    }
+
+    // ---------------- Input and checking ---------------- //
+
+    private static String readLine() {
+        return sc.nextLine().replaceAll("\\s+", "");
+    }
+
+    private static int readInt(String prompt, int min, int max) {
+        while (true) {
+            System.out.print(prompt);
+            try {
+                int value = Integer.parseInt(readLine());
+                if (value >= min && value <= max) return value;
+            } catch (NumberFormatException e) {
+                // not a number: ask again
+            }
+            System.out.println("Please enter a whole number from " + min + " to " + max + ".");
         }
     }
-    public static void fixSubExpression(StringBuilder expr) {
-        int balance = 0;
+
+    /** Returns a complete, valid expression, or null if the input is rejected. */
+    private static String prepare(String expr) {
+        while (expr.matches(".*[-+*/%^(]")) {
+            System.out.println("Incomplete: " + expr);
+            System.out.print("Continue typing (blank to cancel): ");
+            String more = readLine();
+            if (more.isEmpty()) return null;
+            expr += more;
+        }
+        String error = findError(expr);
+        if (error != null) {
+            System.out.println("Invalid expression: " + error);
+            return null;
+        }
+        return fixBrackets(expr);
+    }
+
+    /** Checks everything except bracket matching. Returns null if there is no error. */
+    private static String findError(String expr) {
+        if (expr.isEmpty()) return "it is empty";
+        if (!expr.matches("[0-9+\\-*/%^().]+")) return "it contains invalid characters";
+
+        boolean needValue = true; // true when a number or '(' must come next
         int i = 0;
         while (i < expr.length()) {
-            if (expr.charAt(i) == '(') balance++;
-            else if (expr.charAt(i) == ')') balance--;
-            if (balance == 0) return;
+            char c = expr.charAt(i);
+            if (Character.isDigit(c) || c == '.') {
+                int start = i;
+                i = numberEnd(expr, i);
+                String number = expr.substring(start, i);
+                if (!number.matches("\\d+(\\.\\d+)?")) return "bad number '" + number + "'";
+                if (!needValue) return "missing operator before " + number;
+                needValue = false;
+                continue;
+            }
+            if (c == '(') {
+                if (!needValue) return "missing operator before '(' at position " + i;
+            } else if (c == ')') {
+                if (needValue) return "missing number before ')' at position " + i;
+            } else if (needValue) {
+                if (c != '-') return "unexpected '" + c + "' at position " + i;
+            } else {
+                needValue = true;
+            }
             i++;
         }
-        System.out.println("\nUnmatched '(' detected.");
-        while (balance > 0) {
-            System.out.print("Enter index to insert ')'(consider indexing from open parenthesis): ");
-            int index = Integer.parseInt(sc.nextLine());
-            expr.insert(index, ')');
-            balance--;
-            System.out.println("Updated: " + expr);
-        }
+        return needValue ? "it ends too early" : null;
     }
-    public static double evaluate(List<Object> tokens) throws Exception {
-        Stack<Double> stack = new Stack<>();
-        for (Object token : tokens) {
-            if (token instanceof Double) {
-                stack.push((Double) token);
-            } else {
-                String op = token.toString();
-                if (stack.size() < 2) throw new Exception("Not enough operands");
-                double b = stack.pop();
-                double a = stack.pop();
-                if (op.equals("/")) {
-                    while (b == 0) {
-                        System.out.println("Divide by zero: " + a + " / 0");
-                        System.out.print("Enter replacement for 0: ");
-                        b = Double.parseDouble(sc.nextLine());
-                    }
-                    stack.push(a / b);
-                } else if (op.equals("*")) stack.push(a * b);
-                else if (op.equals("+")) stack.push(a + b);
-                else if (op.equals("-")) stack.push(a - b);
-            }
-        }
-        return stack.pop();
-    }
-    private static List<String> infixToPostfix(String expr) throws Exception {
-        Stack<Character> ops = new Stack<>();
-        List<String> output = new ArrayList<>();
-        StringBuilder num = new StringBuilder();
-        for (int i = 0; i < expr.length(); i++) {
-            char c = expr.charAt(i);
-            if (Character.isDigit(c) || c == '.') {
-                num.append(c);
-            } else {
-                if (num.length() > 0) {
-                    output.add(num.toString());
-                    num.setLength(0);
-                }
-                if (c == '(') {
-                    ops.push(c);
-                } else if (c == ')') {
-                    while (!ops.isEmpty() && ops.peek() != '(') {
-                        output.add(String.valueOf(ops.pop()));
-                    }
-                    if (ops.isEmpty() || ops.pop() != '(') {
-                        throw new Exception("Mismatched parentheses");
-                    }
-                } else if (isOperator(c)) {
-                    while (!ops.isEmpty() && precedence(c) <= precedence(ops.peek()) && ops.peek() != '(') {
-                        output.add(String.valueOf(ops.pop()));
-                    }
-                    ops.push(c);
-                }
-            }
-        }
-        if (num.length() > 0) {
-            output.add(num.toString());
-        }
-        while (!ops.isEmpty()) {
-            char top = ops.pop();
-            if (top == '(' || top == ')') throw new Exception("Mismatched parentheses");
-            output.add(String.valueOf(top));
-        }
 
-        return output;
+    private static int numberEnd(String expr, int i) {
+        while (i < expr.length() && (Character.isDigit(expr.charAt(i)) || expr.charAt(i) == '.')) i++;
+        return i;
     }
-    private static boolean isOperator(char c) {
-        return "+-*/%^".indexOf(c) != -1;
+
+    /** Asks the user where to put each missing bracket. */
+    private static String fixBrackets(String expr) {
+        while (true) {
+            ArrayStack<Integer> open = new ArrayStack<>();
+            int extraClose = -1;
+            for (int i = 0; i < expr.length() && extraClose < 0; i++) {
+                if (expr.charAt(i) == '(') {
+                    open.push(i);
+                } else if (expr.charAt(i) == ')') {
+                    if (open.isEmpty()) extraClose = i;
+                    else open.pop();
+                }
+            }
+            if (extraClose < 0 && open.isEmpty()) return expr;
+
+            char missing;
+            int min, max;
+            if (extraClose >= 0) {
+                System.out.println("\nUnmatched ')' at position " + extraClose);
+                missing = '(';
+                min = 0;
+                max = extraClose;
+            } else {
+                int position = open.peek();
+                System.out.println("\nUnmatched '(' at position " + position);
+                missing = ')';
+                min = position + 1;
+                max = expr.length();
+            }
+            System.out.println("Expression: " + expr);
+            System.out.println("Position 0 is before the first character.");
+
+            int index = readInt("Insert '" + missing + "' at position (" + min + " to " + max + "): ", min, max);
+            String fixed = expr.substring(0, index) + missing + expr.substring(index);
+            String error = findError(fixed);
+            if (error == null) expr = fixed;
+            else System.out.println("That doesn't work: " + error);
+        }
     }
-    private static int precedence(char op) {
-        return switch (op) {
-            case '+', '-' -> 1;
-            case '*', '/', '%' -> 2;
-            case '^' -> 3;
-            default -> 0;
-        };
-    }
-    public static String fixConsecutiveOperators(String expr) {
-        StringBuilder fixed = new StringBuilder();
+
+    // ---------------- Infix, postfix, evaluation ---------------- //
+
+    /** Numbers become Doubles, everything else a String. A minus sign for negation becomes "neg". */
+    private static List<Object> tokenize(String expr) {
+        List<Object> tokens = new ArrayList<>();
         int i = 0;
         while (i < expr.length()) {
             char c = expr.charAt(i);
-            if ("+-*/".indexOf(c) != -1) {
-                fixed.append(c);
-                i++;
-                while (i < expr.length() && "+-*/".indexOf(expr.charAt(i)) != -1) i++;
-            } else {
-                fixed.append(c);
-                i++;
+            if (Character.isDigit(c)) {
+                int end = numberEnd(expr, i);
+                tokens.add(Double.parseDouble(expr.substring(i, end)));
+                i = end;
+                continue;
             }
-        }
-        return fixed.toString();
-    }
-    // ---------------- Implementation Handlers ---------------- //
-    private static void handleArrayListMode(List<Object> tokens, List<Double> even, List<Double> odd) throws Exception {
-        ArrayList<Object> list = new ArrayList<>(tokens);
-        System.out.println("Representation: " + list);  // infix list view
-        double result = evaluate(convertToPostfix(list));  // ensure postfix for eval
-        System.out.println("Result: " + result);
-        System.out.println("Even Numbers: " + even);
-        System.out.println("Odd Numbers: " + odd);
-    }
-    private static void handleLinkedListMode(List<Object> tokens, List<Double> even, List<Double> odd) throws Exception {
-        LinkedList<Object> list = new LinkedList<>(tokens);
-        printAsLinks(list, "Representation");  // use link-style print
-        double result = evaluate(convertToPostfix(list));
-        System.out.println("Result: " + result);
-        printAsLinks(new ArrayList<>(even), "Even Numbers");
-        printAsLinks(new ArrayList<>(odd), "Odd Numbers");
-    }
-    private static void handleQueueMode(List<Object> tokens, List<Double> even, List<Double> odd, int inCap, int eoCap) throws Exception {
-        Queue<Object> queue = new LinkedList<>(tokens);
-        LinkedList<Queue<Double>> inputQ = new LinkedList<>();
-        LinkedList<Queue<Double>> evenQ = new LinkedList<>();
-        LinkedList<Queue<Double>> oddQ = new LinkedList<>();
-        for (Object t : tokens)
-            if (t instanceof Double) addToQueueList(inputQ, (Double) t, inCap);
-        even.forEach(n -> addToQueueList(evenQ, n, eoCap));
-        odd.forEach(n -> addToQueueList(oddQ, n, eoCap));
-        
-        double result = evaluate(convertToPostfix(new ArrayList<>(queue)));
-        System.out.println("Representation: " + queue);
-        System.out.println("Result: " + result);
-
-        System.out.println("Input Queues:"); printQueueList(inputQ);
-        System.out.println("Even Queues:");  printQueueList(evenQ);
-        System.out.println("Odd Queues:");   printQueueList(oddQ);
-    }
-    private static void addToQueueList(LinkedList<Queue<Double>> queues, Double val, int capacity) {
-        for (Queue<Double> q : queues) {
-            if (q.size() < capacity) {
-                q.offer(val);
-                return;
-            }
-        }
-        Queue<Double> newQ = new LinkedList<>();
-        newQ.offer(val);
-        queues.add(newQ);
-    }
-    private static void printQueueList(LinkedList<Queue<Double>> queues) {
-        int count = 1;
-        for (Queue<Double> q : queues) {
-            System.out.println("Queue " + count++ + ": " + q);
-        }
-    }
-    private static void printAsLinks(List<?> list, String title) {
-        System.out.print(title + ": ");
-        for (Object o : list) {
-            System.out.print(o + " -> ");
-        }
-        System.out.println("null");
-    }
-    public static List<Object> tokenizeInfix(String expr, List<Double> even, List<Double> odd) {
-        List<Object> tokens = new ArrayList<>();
-        StringBuilder num = new StringBuilder();
-        for (int i = 0; i < expr.length(); i++) {
-            char c = expr.charAt(i);
-            if (Character.isDigit(c) || c == '.') {
-                num.append(c);
-            } else {
-                if (num.length() > 0) {
-                    double val = Double.parseDouble(num.toString());
-                    tokens.add(val);
-                    if ((int) val % 2 == 0) even.add(val);
-                    else odd.add(val);
-                    num.setLength(0);
-                }
-                tokens.add(String.valueOf(c));
-            }
-        }
-        if (num.length() > 0) {
-            double val = Double.parseDouble(num.toString());
-            tokens.add(val);
-            if ((int) val % 2 == 0) even.add(val);
-            else odd.add(val);
+            Object previous = tokens.isEmpty() ? null : tokens.get(tokens.size() - 1);
+            boolean unary = c == '-' && (previous == null
+                    || (previous instanceof String && !previous.equals(")")));
+            tokens.add(unary ? "neg" : String.valueOf(c));
+            i++;
         }
         return tokens;
     }
-    private static List<Object> convertToPostfix(List<Object> infix) throws Exception {
+
+    private static int precedence(String op) {
+        return switch (op) {
+            case "+", "-" -> 1;
+            case "*", "/", "%" -> 2;
+            case "neg" -> 3;
+            case "^" -> 4;
+            default -> 0; // "("
+        };
+    }
+
+    private static List<Object> toPostfix(List<Object> infix) {
         List<Object> postfix = new ArrayList<>();
-        Stack<String> stack = new Stack<>();
-        Map<String, Integer> precedence = Map.of("+", 1, "-", 1, "*", 2, "/", 2);
+        ArrayStack<String> ops = new ArrayStack<>();
         for (Object token : infix) {
             if (token instanceof Double) {
                 postfix.add(token);
-            } else if (token.equals("(")) {
-                stack.push((String) token);
-            } else if (token.equals(")")) {
-                while (!stack.isEmpty() && !stack.peek().equals("(")) {
-                    postfix.add(stack.pop());
+                continue;
+            }
+            String op = (String) token;
+            if (op.equals("(") || op.equals("neg")) {
+                ops.push(op);
+            } else if (op.equals(")")) {
+                while (!ops.peek().equals("(")) postfix.add(ops.pop());
+                ops.pop();
+            } else {
+                // ^ groups from the right, the others from the left
+                while (!ops.isEmpty() && (precedence(ops.peek()) > precedence(op)
+                        || (precedence(ops.peek()) == precedence(op) && !op.equals("^")))) {
+                    postfix.add(ops.pop());
                 }
-                if (stack.isEmpty() || !stack.pop().equals("(")) throw new Exception("Mismatched parentheses");
-            } else if (precedence.containsKey(token)) {
-                while (!stack.isEmpty() && precedence.containsKey(stack.peek()) &&
-                        precedence.get((String) token) <= precedence.get(stack.peek())) {
-                    postfix.add(stack.pop());
-                }
-                stack.push((String) token);
+                ops.push(op);
             }
         }
-        while (!stack.isEmpty()) {
-            String op = stack.pop();
-            if (op.equals("(") || op.equals(")")) throw new Exception("Mismatched parentheses");
-            postfix.add(op);
-        }
+        while (!ops.isEmpty()) postfix.add(ops.pop());
         return postfix;
+    }
+
+    private static double evaluate(List<Object> postfix) {
+        ArrayStack<Double> stack = new ArrayStack<>();
+        System.out.println("\nSteps:");
+        for (Object token : postfix) {
+            String action;
+            if (token instanceof Double number) {
+                stack.push(number);
+                action = "push " + format(number);
+            } else if (token.equals("neg")) {
+                stack.push(-stack.pop());
+                action = "neg";
+            } else {
+                String op = (String) token;
+                double b = stack.pop();
+                double a = stack.pop();
+                while (b == 0 && (op.equals("/") || op.equals("%"))) {
+                    b = readReplacement(a, op);
+                    divisorReplaced = true;
+                }
+                stack.push(switch (op) {
+                    case "+" -> a + b;
+                    case "-" -> a - b;
+                    case "*" -> a * b;
+                    case "/" -> a / b;
+                    case "%" -> a % b;
+                    default -> Math.pow(a, b);
+                });
+                action = op;
+            }
+            System.out.printf("  %-12s %s%n", action, stack);
+        }
+        return stack.pop();
+    }
+
+    private static double readReplacement(double a, String op) {
+        while (true) {
+            System.out.println("Cannot do " + format(a) + " " + op + " 0");
+            System.out.print("Enter a replacement for 0: ");
+            try {
+                return Double.parseDouble(readLine());
+            } catch (NumberFormatException e) {
+                System.out.println("That is not a number.");
+            }
+        }
+    }
+
+    // ---------------- Representations ---------------- //
+
+    private static void showRepresentations(List<Object> tokens) {
+        List<Double> even = new ArrayList<>();
+        List<Double> odd = new ArrayList<>();
+        for (Object token : tokens) {
+            if (token instanceof Double n) {
+                if (n % 2 == 0) even.add(n);
+                else if (n % 1 == 0) odd.add(n); // decimals are neither
+            }
+        }
+
+        while (true) {
+            System.out.println("\n1. ArrayList  2. LinkedList  3. Queue (limited capacity)  4. New expression");
+            int choice = readInt("Choose: ", 1, 4);
+            if (choice == 4) return;
+
+            if (choice == 1) {
+                System.out.println("Representation: " + format(tokens));
+                System.out.println("Even Numbers: " + format(even));
+                System.out.println("Odd Numbers: " + format(odd));
+            } else if (choice == 2) {
+                printLinks("Representation", new LinkedList<>(tokens));
+                printLinks("Even Numbers", new LinkedList<>(even));
+                printLinks("Odd Numbers", new LinkedList<>(odd));
+            } else {
+                int inputCapacity = readInt("Input queue capacity: ", 1, 1000);
+                int parityCapacity = readInt("Even/Odd queue capacity: ", 1, 1000);
+                List<Object> numbers = new ArrayList<>(tokens);
+                numbers.removeIf(t -> !(t instanceof Double));
+                printQueues("Input", numbers, inputCapacity);
+                printQueues("Even", even, parityCapacity);
+                printQueues("Odd", odd, parityCapacity);
+            }
+        }
+    }
+
+    private static void printLinks(String title, LinkedList<?> list) {
+        System.out.print(title + ": ");
+        for (Object o : list) System.out.print(format(o) + " -> ");
+        System.out.println("null");
+    }
+
+    /** Fills one queue up to its capacity, then starts the next. */
+    private static void printQueues(String title, List<?> values, int capacity) {
+        System.out.println(title + " Queues:");
+        Queue<Object> queue = new ArrayDeque<>();
+        int count = 1;
+        for (Object value : values) {
+            queue.offer(value);
+            if (queue.size() == capacity) {
+                System.out.println("  Queue " + count++ + ": " + format(queue));
+                queue.clear();
+            }
+        }
+        if (!queue.isEmpty()) System.out.println("  Queue " + count + ": " + format(queue));
+    }
+
+    // ---------------- Printing helpers ---------------- //
+
+    private static String format(Object o) {
+        if (o instanceof Double d && d % 1 == 0 && Math.abs(d) < 1e15) {
+            return String.valueOf(d.longValue());
+        }
+        return String.valueOf(o);
+    }
+
+    private static String format(Collection<?> items) {
+        StringJoiner out = new StringJoiner(", ", "[", "]");
+        for (Object o : items) out.add(format(o));
+        return out.toString();
+    }
+
+    private static String join(List<?> items) {
+        StringJoiner out = new StringJoiner(" ");
+        for (Object o : items) out.add(format(o));
+        return out.toString();
+    }
+
+    private static void printHistory() {
+        if (history.isEmpty()) System.out.println("No history yet.");
+        else history.forEach(System.out::println);
     }
 }
